@@ -103,8 +103,7 @@ test.concurrent("add CLAUDE.md creates agents.md and all agent symlinks", () =>
     const agentsLinkStat = await lstat(join(ctx.targetDir, "AGENTS.md"));
     expect(agentsLinkStat.isSymbolicLink()).toBe(true);
 
-    const geminiStat = await lstat(join(ctx.targetDir, "GEMINI.md"));
-    expect(geminiStat.isSymbolicLink()).toBe(true);
+    await expect(lstat(join(ctx.targetDir, "GEMINI.md"))).rejects.toThrow();
   }));
 
 test.concurrent("link recreates subdirectory agent symlinks", () =>
@@ -141,8 +140,7 @@ test.concurrent("link recreates subdirectory agent symlinks", () =>
     const agentsLinkStat = await lstat(join(subDir, "AGENTS.md"));
     expect(agentsLinkStat.isSymbolicLink()).toBe(true);
 
-    const geminiStat = await lstat(join(subDir, "GEMINI.md"));
-    expect(geminiStat.isSymbolicLink()).toBe(true);
+    await expect(lstat(join(subDir, "GEMINI.md"))).rejects.toThrow();
   }));
 
 test.concurrent("add plain file goes to clank/ (project scope)", () =>
@@ -384,8 +382,7 @@ test.concurrent("add --branch in git worktree creates branch-specific file", () 
       │   ├── notes.md
       │   ├── plan.md
       │   └── proj.md
-      ├── CLAUDE.md
-      └── GEMINI.md"
+      └── CLAUDE.md"
     `);
 
     // Clean up worktree

@@ -1,5 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { expect, test } from "vitest";
 import {
   generatedMarker,
@@ -91,13 +91,13 @@ test.concurrent("no rules = no consolidation, all agent files are symlinks", () 
     await writeFileWithDir(overlay(ctx, "agents.md"), "Base instructions.");
     await clank(ctx, "link");
 
-    // All three should be symlinks
+    // Both agent files should be symlinks; GEMINI.md is no longer created
     expect(await isSymlink(join(ctx.targetDir, "CLAUDE.md"))).toBe(true);
     expect(await isSymlink(join(ctx.targetDir, "AGENTS.md"))).toBe(true);
-    expect(await isSymlink(join(ctx.targetDir, "GEMINI.md"))).toBe(true);
+    expect(await pathExists(join(ctx.targetDir, "GEMINI.md"))).toBe(false);
   }));
 
-test.concurrent("consolidation generates AGENTS.md and GEMINI.md when rules exist", () =>
+test.concurrent("consolidation generates AGENTS.md when rules exist", () =>
   withTestEnv(async (ctx) => {
     await initAndLink(ctx);
 
@@ -116,9 +116,9 @@ Always write tests.`,
     // CLAUDE.md should still be a symlink
     expect(await isSymlink(join(ctx.targetDir, "CLAUDE.md"))).toBe(true);
 
-    // AGENTS.md and GEMINI.md should be generated files, not symlinks
+    // AGENTS.md should be a generated file, not a symlink; GEMINI.md is not created
     expect(await isSymlink(join(ctx.targetDir, "AGENTS.md"))).toBe(false);
-    expect(await isSymlink(join(ctx.targetDir, "GEMINI.md"))).toBe(false);
+    expect(await pathExists(join(ctx.targetDir, "GEMINI.md"))).toBe(false);
 
     const agentsContent = await readFile(
       join(ctx.targetDir, "AGENTS.md"),
@@ -230,16 +230,40 @@ test.concurrent("unlink removes generated agent files", () =>
     );
     await clank(ctx, "link");
 
-    // Verify generated files exist
+    // Verify generated file exists
     expect(await pathExists(join(ctx.targetDir, "AGENTS.md"))).toBe(true);
-    expect(await pathExists(join(ctx.targetDir, "GEMINI.md"))).toBe(true);
 
-    // Unlink should remove them
+    // Unlink should remove it
     await clank(ctx, "unlink");
 
     expect(await pathExists(join(ctx.targetDir, "AGENTS.md"))).toBe(false);
-    expect(await pathExists(join(ctx.targetDir, "GEMINI.md"))).toBe(false);
     expect(await pathExists(join(ctx.targetDir, "CLAUDE.md"))).toBe(false);
+  }));
+
+test.concurrent("link removes legacy clank-owned GEMINI.md files but keeps real ones", () =>
+  withTestEnv(async (ctx) => {
+    await initAndLink(ctx);
+
+    const agentsOverlay = overlay(ctx, "agents.md");
+    await writeFileWithDir(agentsOverlay, "Base.");
+
+    // Legacy generated GEMINI.md at root and legacy symlink in subdirectory
+    const rootGemini = join(ctx.targetDir, "GEMINI.md");
+    await writeFile(rootGemini, `${generatedMarker} - do not edit -->\nold`);
+
+    const subGemini = join(ctx.targetDir, "packages/a/GEMINI.md");
+    await mkdir(dirname(subGemini), { recursive: true });
+    await symlink(agentsOverlay, subGemini);
+
+    // Hand-written GEMINI.md should be left alone
+    const realGemini = join(ctx.targetDir, "packages/b/GEMINI.md");
+    await writeFileWithDir(realGemini, "# Custom Gemini instructions\n");
+
+    await clank(ctx, "link");
+
+    expect(await pathExists(rootGemini)).toBe(false);
+    expect(await pathExists(subGemini)).toBe(false);
+    expect(await pathExists(realGemini)).toBe(true);
   }));
 
 test.concurrent("re-link regenerates consolidated files", () =>

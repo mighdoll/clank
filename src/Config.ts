@@ -19,7 +19,7 @@ export const defaultOverlayDir = "clankover";
 
 const defaultConfig: ClankConfig = {
   overlayRepo: join(homedir(), defaultOverlayDir),
-  agents: ["agents", "claude", "gemini"],
+  agents: ["agents", "claude"],
 };
 
 const explorer = cosmiconfig("clank");

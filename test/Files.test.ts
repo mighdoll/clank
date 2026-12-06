@@ -33,7 +33,6 @@ test("clank files excludes dot-directories by default", async () => {
 
     expect(lines).toContain("AGENTS.md");
     expect(lines).not.toContain("CLAUDE.md");
-    expect(lines).not.toContain("GEMINI.md");
 
     expect(lines).toContain("clank/root.md");
     expect(lines).toContain("clank/sub/child.md");

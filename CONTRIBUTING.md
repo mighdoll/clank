@@ -69,7 +69,7 @@ The `Mapper.ts` module handles bidirectional mapping between overlay paths and t
 
 ### Agent Files
 
-Agent files (CLAUDE.md, AGENTS.md, GEMINI.md) get special handling:
+Agent files (CLAUDE.md, AGENTS.md) get special handling:
 
 - Stored as `agents.md` in the overlay
 - Multiple symlinks created in project pointing to the same `agents.md` in overlay

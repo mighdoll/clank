@@ -30,7 +30,7 @@ test("isAgentFile identifies agent files (case-insensitive)", () => {
   expect(isAgentFile("AGENTS.md")).toBe(true);
   expect(isAgentFile("Agents.md")).toBe(true);
   expect(isAgentFile("CLAUDE.md")).toBe(true);
-  expect(isAgentFile("GEMINI.md")).toBe(true);
+  expect(isAgentFile("GEMINI.md")).toBe(false);
 });
 
 test("isAgentFile does not identify regular files", () => {
@@ -47,9 +47,6 @@ test("normalizeAddPath normalizes agent files to agents.md", () => {
     join(targetRoot, "agents.md"),
   );
   expect(normalizeAddPath("CLAUDE.md", cwd, gitRoot)).toBe(
-    join(targetRoot, "agents.md"),
-  );
-  expect(normalizeAddPath("GEMINI.md", cwd, gitRoot)).toBe(
     join(targetRoot, "agents.md"),
   );
 });

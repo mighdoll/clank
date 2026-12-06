@@ -68,12 +68,10 @@ test.concurrent("rm removes all agent symlinks and agents.md", () =>
     // Verify all symlinks exist
     const claudePath = join(ctx.targetDir, "CLAUDE.md");
     const agentsPath = join(ctx.targetDir, "AGENTS.md");
-    const geminiPath = join(ctx.targetDir, "GEMINI.md");
     const overlayPath = overlay(ctx, "agents.md");
 
     expect((await lstat(claudePath)).isSymbolicLink()).toBe(true);
     expect((await lstat(agentsPath)).isSymbolicLink()).toBe(true);
-    expect((await lstat(geminiPath)).isSymbolicLink()).toBe(true);
     expect((await lstat(overlayPath)).isFile()).toBe(true);
 
     // Remove using CLAUDE.md
@@ -82,7 +80,6 @@ test.concurrent("rm removes all agent symlinks and agents.md", () =>
     // All should be gone
     await expect(lstat(claudePath)).rejects.toThrow();
     await expect(lstat(agentsPath)).rejects.toThrow();
-    await expect(lstat(geminiPath)).rejects.toThrow();
     await expect(lstat(overlayPath)).rejects.toThrow();
   }));
 

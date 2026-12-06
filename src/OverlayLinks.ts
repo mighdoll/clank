@@ -1,7 +1,12 @@
 import { lstat, unlink } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
 import picomatch from "picomatch";
-import { managedAgentDirs, targetManagedDirs } from "./AgentFiles.ts";
+import {
+  legacyAgentFiles,
+  managedAgentDirs,
+  targetManagedDirs,
+} from "./AgentFiles.ts";
+import { isGeneratedByClank } from "./Consolidate.ts";
 import {
   createSymlink,
   ensureDir,
@@ -141,9 +146,15 @@ export async function createPromptLinks(
   return created;
 }
 
-/** Find and remove stale clank symlinks: those pointing into another branch's
- *  overlay dir, and those whose overlay file no longer exists.
- *  Returns paths that were removed.
+interface StalePrefixes {
+  overlayPrefix: string;
+  branchesPrefix: string;
+  currentPrefix: string;
+}
+
+/** Find and remove stale clank symlinks (those pointing into another branch's
+ *  overlay dir or to a deleted overlay file) and clank-owned legacy agent
+ *  files (e.g. GEMINI.md). Returns paths that were removed.
  *
  *  Known gap: a branch whose name is a path prefix of another (`feat` vs
  *  `feat/foo`) can't be told apart from a subdirectory of the current branch
@@ -154,27 +165,21 @@ export async function cleanStaleSymlinks(
   overlayRoot: string,
   gitContext: GitContext,
 ): Promise<string[]> {
-  const removed: string[] = [];
   const { projectName, branchName } = gitContext;
   const overlayPrefix = `${toSlash(overlayRoot)}/`;
   const branchesPrefix = `${overlayPrefix}targets/${projectName}/${branchesDirName}/`;
-  const currentPrefix = `${branchesPrefix}${branchName}/`;
+  const prefixes: StalePrefixes = {
+    overlayPrefix,
+    branchesPrefix,
+    currentPrefix: `${branchesPrefix}${branchName}/`,
+  };
+  const removed: string[] = [];
 
   for await (const { path, isDirectory } of walkDirectory(targetRoot)) {
     if (isDirectory) continue;
 
     const relPath = toSlash(relative(targetRoot, path));
-    if (!isInManagedDir(relPath)) continue;
-    if (!(await isSymlink(path))) continue;
-
-    // e.g. .../worktrees/feat/foo/clank/notes.md (branch names may contain '/')
-    const target = await resolveSymlinkTarget(path);
-    const slashed = toSlash(target);
-    const otherBranch =
-      slashed.startsWith(branchesPrefix) && !slashed.startsWith(currentPrefix);
-    const missing =
-      slashed.startsWith(overlayPrefix) && !(await fileExists(target));
-    if (otherBranch || missing) {
+    if (await isStaleTargetFile(path, relPath, prefixes)) {
       await unlink(path);
       removed.push(relPath);
     }
@@ -190,6 +195,44 @@ function isMatchingPromptPath(
 ): boolean {
   const canonical = getPromptRelPath(canonicalPath);
   return canonical !== null && canonical === getPromptRelPath(actualPath);
+}
+
+/** @return true for stale symlinks in managed dirs or clank-owned legacy agent files */
+async function isStaleTargetFile(
+  path: string,
+  relPath: string,
+  prefixes: StalePrefixes,
+): Promise<boolean> {
+  if (
+    legacyAgentFiles.includes(basename(path)) &&
+    (await isLegacyAgentFile(path, prefixes.overlayPrefix))
+  ) {
+    return true;
+  }
+  if (!isInManagedDir(relPath) || !(await isSymlink(path))) return false;
+
+  // e.g. .../worktrees/feat/foo/clank/notes.md (branch names may contain '/')
+  const target = await resolveSymlinkTarget(path);
+  const slashed = toSlash(target);
+  const otherBranch =
+    slashed.startsWith(prefixes.branchesPrefix) &&
+    !slashed.startsWith(prefixes.currentPrefix);
+  const missing =
+    slashed.startsWith(prefixes.overlayPrefix) && !(await fileExists(target));
+  return otherBranch || missing;
+}
+
+/** @return true if a formerly managed agent file (e.g. GEMINI.md) was created by clank:
+ *  a symlink to an overlay agents.md, or a generated consolidation file */
+async function isLegacyAgentFile(
+  path: string,
+  overlayPrefix: string,
+): Promise<boolean> {
+  if (await isSymlink(path)) {
+    const target = toSlash(await resolveSymlinkTarget(path));
+    return target.startsWith(overlayPrefix) && basename(target) === "agents.md";
+  }
+  return isGeneratedByClank(path);
 }
 
 /** Check if a path is inside a clank-managed directory */

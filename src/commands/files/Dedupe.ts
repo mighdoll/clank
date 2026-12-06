@@ -62,8 +62,8 @@ function dedupePromptFiles(
 function agentPreferenceToFilename(preference: string[]): string[] {
   return mapPreference(
     preference,
-    { agents: "AGENTS.md", claude: "CLAUDE.md", gemini: "GEMINI.md" },
-    ["AGENTS.md", "CLAUDE.md", "GEMINI.md"],
+    { agents: "AGENTS.md", claude: "CLAUDE.md" },
+    ["AGENTS.md", "CLAUDE.md"],
   );
 }
 

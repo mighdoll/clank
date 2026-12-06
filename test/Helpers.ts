@@ -66,7 +66,7 @@ export async function setupTestEnvironment(): Promise<TestContext> {
   // Use forward slashes so the path works on Windows too
   const configContent = `export default {
   overlayRepo: "${overlayDir.replaceAll("\\", "/")}",
-  agents: ["agents", "claude", "gemini"]
+  agents: ["agents", "claude"]
 };
 `;
   await writeFile(configPath, configContent, "utf-8");

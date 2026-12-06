@@ -92,7 +92,7 @@ async function resolveScope(
   return found[0];
 }
 
-/** Remove agent files (CLAUDE.md, GEMINI.md, AGENTS.md → agents.md) */
+/** Remove agent files (CLAUDE.md, AGENTS.md → agents.md) */
 async function removeAgentFiles(
   targetPath: string,
   overlayPath: string,

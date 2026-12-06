@@ -322,7 +322,7 @@ async function createLinks(
   };
 }
 
-/** Create agent symlinks (CLAUDE.md, GEMINI.md, AGENTS.md → agents.md) for all agents.md files.
+/** Create agent symlinks (CLAUDE.md, AGENTS.md → agents.md) for all agents.md files.
  * Returns the created paths, plus any skipped because they're real files tracked in git. */
 async function createAgentLinks(
   agentsMappings: FileMapping[],
@@ -351,7 +351,7 @@ async function createPromptLinks(
   return results.flatMap((r) => r.created);
 }
 
-/** Consolidate rules into generated AGENTS.md/GEMINI.md if rules exist */
+/** Consolidate rules into generated AGENTS.md if rules exist */
 async function maybeConsolidateRules(
   overlayRoot: string,
   targetRoot: string,

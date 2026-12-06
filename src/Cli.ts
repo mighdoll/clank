@@ -55,7 +55,7 @@ Mapping Rules
   targets/<proj>/clank/<file>         -> clank/<file>
   targets/<proj>/claude/commands/     -> .claude/commands/
   targets/<proj>/codex/config.toml    -> .codex/config.toml
-  targets/<proj>/agents.md            -> CLAUDE.md, AGENTS.md, GEMINI.md
+  targets/<proj>/agents.md            -> CLAUDE.md, AGENTS.md
   targets/<proj>/<sub>/clank/<file>   -> <sub>/clank/<file>
   targets/<proj>/worktrees/<br>/clank -> clank/
 

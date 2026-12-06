@@ -7,7 +7,10 @@ export const agentDirNames = ["claude", "gemini", "codex"];
 export const managedAgentDirs = agentDirNames.map((d) => `.${d}`);
 
 /** Agent file names that clank manages */
-export const agentFiles = ["AGENTS.md", "CLAUDE.md", "GEMINI.md"];
+export const agentFiles = ["AGENTS.md", "CLAUDE.md"];
+
+/** Formerly managed agent file names, cleaned up on link/unlink if clank-owned */
+export const legacyAgentFiles = ["GEMINI.md"];
 
 /** Directory names managed by clank (as stored in overlay, without leading dot) */
 export const managedDirs = ["clank", "prompts", ...agentDirNames];
@@ -20,7 +23,6 @@ export function getAgentFilePaths(dir: string): Record<string, string> {
   return {
     agents: join(dir, "AGENTS.md"),
     claude: join(dir, "CLAUDE.md"),
-    gemini: join(dir, "GEMINI.md"),
   };
 }
 

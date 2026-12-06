@@ -162,7 +162,7 @@ export function normalizeAddPath(
     return isAgentFile(normalized) ? join(dirname(input), "agents.md") : input;
   }
 
-  // Treat agent files (CLAUDE.md, GEMINI.md) as aliases for agents.md
+  // Treat agent files (CLAUDE.md, AGENTS.md) as aliases for agents.md
   // Support both relative paths (packages/foo/CLAUDE.md) and running from subdirectory
   if (isAgentFile(normalized)) {
     const inputDir = dirname(normalized);
@@ -199,10 +199,10 @@ export function isClankPath(relPath: string): boolean {
   return relPath.startsWith("clank/") || relPath.includes("/clank/");
 }
 
-/** Check if a filename is an agent file (CLAUDE.md, GEMINI.md, AGENTS.md) */
+/** Check if a filename is an agent file (CLAUDE.md, AGENTS.md) */
 export function isAgentFile(filename: string): boolean {
   const name = basename(filename).toLowerCase();
-  return name === "claude.md" || name === "gemini.md" || name === "agents.md";
+  return name === "claude.md" || name === "agents.md";
 }
 
 /** Check if a path is a prompt file in an agent's prompts directory */

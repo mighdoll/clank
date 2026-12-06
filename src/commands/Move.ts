@@ -139,9 +139,7 @@ async function renameFile(
     throw new Error(`${sourcePath} is not managed by clank`);
   }
   if (isAgentFile(sourcePath)) {
-    throw new Error(
-      "Cannot rename agent files (CLAUDE.md, AGENTS.md, GEMINI.md)",
-    );
+    throw new Error("Cannot rename agent files (CLAUDE.md, AGENTS.md)");
   }
 
   // Calculate overlay paths
@@ -188,7 +186,7 @@ function resolveRenameDest(sourcePath: string, destName: string): string {
   return sourceDir === "." ? destName : join(sourceDir, destName);
 }
 
-/** Recreate agent symlinks (CLAUDE.md, GEMINI.md, AGENTS.md) after moving */
+/** Recreate agent symlinks (CLAUDE.md, AGENTS.md) after moving */
 async function recreateAgentLinks(
   normalizedPath: string,
   overlayPath: string,

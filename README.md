@@ -21,10 +21,10 @@ Clank stores your AI agent files (CLAUDE.md, commands, notes) in a separate git 
 ## Features
 
 - **Separate Tracking**: Agent files live in their own repository with independent version control.
-- **Multi-Agent Support**: Single source file, multiple symlinks (AGENTS.md, CLAUDE.md, GEMINI.md).
+- **Multi-Agent Support**: Single source file, multiple symlinks (AGENTS.md, CLAUDE.md).
 - **Branch-Aware**: Per-branch files follow whatever branch is checked out, in the main repo or in git worktrees.
 - **Git Ignored**: Agent files are ignored in the main repo, tracked in the overlay repo.
-- **Rules Consolidation**: Use `.claude/rules/` for modular instructions; clank auto-generates AGENTS.md/GEMINI.md with consolidated content for cross-agent compatibility.
+- **Rules Consolidation**: Use `.claude/rules/` for modular instructions; clank auto-generates AGENTS.md with consolidated content for cross-agent compatibility.
 - **Three Scopes**: Global (all projects), Project (all branches), Branch (this branch only).
 
 ## Installation
@@ -49,7 +49,7 @@ clank add CLAUDE.md           # Add agent file (creates symlinks)
 clank add notes.md --global   # Add global file (shared across projects)
 ```
 
-Agent files (CLAUDE.md, AGENTS.md, GEMINI.md) stay in place; other files go in `clank/`. You can run `clank add` from any subdirectory.
+Agent files (CLAUDE.md, AGENTS.md) stay in place; other files go in `clank/`. You can run `clank add` from any subdirectory.
 
 ## Commands
 
@@ -248,12 +248,12 @@ Clank places symlinks in your project referencing the relevant files in the over
 ```
 ~/my-project/
 ├── CLAUDE.md                        # Agent file (→ overlay)
-├── GEMINI.md                        # Same content, different name
+├── AGENTS.md                        # Same content, different name
 ├── .claude/commands/                # Claude commands (→ overlay)
 ├── clank/notes.md                   # Notes and other files (→ overlay)
 └── packages/core/
     ├── CLAUDE.md                    # Package-level agent file
-    ├── GEMINI.md
+    ├── AGENTS.md
     └── clank/architecture.md        # Package-level notes
 ```
 
@@ -277,7 +277,7 @@ Global configuration is stored in `~/.config/clank/clank.config.js`:
 ```javascript
 export default {
   overlayRepo: "~/clankover",
-  agents: ["agents", "claude", "gemini"],
+  agents: ["agents", "claude"],
   vscodeSettings: "auto",  // "auto" | "always" | "never"
   vscodeGitignore: true,
   ignore: [".obsidian", "*.bak"]
@@ -292,7 +292,7 @@ export default {
 - `vscodeGitignore` - add `.vscode/settings.json` to `.git/info/exclude` (default: true)
 - `ignore` - glob patterns to skip in the overlay and when scanning for unadded files (e.g., `[".obsidian", "*.bak", ".DS_Store"]`). Matches the path, its basename, or any directory segment. `.claude/worktrees/` is always skipped.
 
-By default, clank creates symlinks for AGENTS.md, CLAUDE.md, and GEMINI.md.
+By default, clank creates symlinks for AGENTS.md and CLAUDE.md.
 Run `clank unlink` then `clank link` to apply config changes.
 
 ## Branch Templates
@@ -308,7 +308,7 @@ Available placeholders:
 
 ## Rules Consolidation
 
-If you use Claude Code's `.claude/rules/` for modular instructions, clank automatically generates AGENTS.md and GEMINI.md by consolidating `agents.md` with all your rules. Claude reads rules natively via symlinks; other agents get everything in one file.
+If you use Claude Code's `.claude/rules/` for modular instructions, clank automatically generates AGENTS.md by consolidating `agents.md` with all your rules. Claude reads rules natively via symlinks; other agents get everything in one file.
 
 Store rules in `claude/rules/` in your overlay, then run `clank link`. Consolidation activates automatically when rules files exist -- when there are no rules, all agent files remain symlinks as before.
 
@@ -349,7 +349,7 @@ Store rules in `claude/rules/` in your overlay, then run `clank link`. Consolida
         │   ├── settings.json # -> .claude/settings.json
         │   ├── commands/     # -> .claude/commands/
         │   ├── agents/       # -> .claude/agents/
-        │   └── rules/        # -> .claude/rules/ (also consolidated into AGENTS.md/GEMINI.md)
+        │   └── rules/        # -> .claude/rules/ (also consolidated into AGENTS.md)
         ├── gemini/           # Gemini specific
         │   └── commands/     # -> .gemini/commands/
         └── worktrees/        # Per-branch dirs (historical name, kept for compatibility)
