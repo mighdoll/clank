@@ -10,7 +10,7 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**", "!**/.claude", "!**/.gemini", "!**/.codex", "!**/clank"]
+    "includes": ["**", "!**/.claude", "!**/.gemini", "!**/.codex", "!clank"]
   },
   "formatter": {
     "enabled": true,
