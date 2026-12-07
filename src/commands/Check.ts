@@ -29,6 +29,7 @@ import {
   makeIgnoreFilter,
 } from "../OverlayGit.ts";
 import { type ManagedFileState, verifyManaged } from "../OverlayLinks.ts";
+import { type CopyIssue, findCopyIssues } from "../RuleCopies.ts";
 
 export interface OrphanedPath {
   overlayPath: string;
@@ -223,19 +224,7 @@ async function checkAllProblems(
   options: CheckOptions = {},
 ): Promise<boolean> {
   const { overlayRoot, targetRoot, gitContext } = ctx;
-  let hasProblems = false;
-
-  const unadded = await findUnaddedFiles(ctx, ignorePatterns);
-  if (unadded.length > 0) {
-    hasProblems = true;
-    showUnaddedFiles(unadded, cwd, gitContext);
-  }
-
-  const trackedLinks = await findTrackedLinks(ctx);
-  if (trackedLinks.length > 0) {
-    hasProblems = true;
-    showTrackedLinks(trackedLinks, ctx, cwd);
-  }
+  let hasProblems = await checkTargetFiles(ctx, cwd, ignorePatterns);
 
   const agentClassification = await classifyAgentFiles(
     targetRoot,
@@ -260,6 +249,25 @@ async function checkAllProblems(
   }
 
   return hasProblems;
+}
+
+/** Check the target's managed files: files not yet added, links git still
+ *  tracks, and rule copies that need a link. Returns true if any problems found. */
+async function checkTargetFiles(
+  ctx: MapperContext,
+  cwd: string,
+  ignorePatterns: string[],
+): Promise<boolean> {
+  const unadded = await findUnaddedFiles(ctx, ignorePatterns);
+  if (unadded.length > 0) showUnaddedFiles(unadded, cwd, ctx.gitContext);
+
+  const trackedLinks = await findTrackedLinks(ctx);
+  if (trackedLinks.length > 0) showTrackedLinks(trackedLinks, ctx, cwd);
+
+  const copyIssues = await findCopyIssues(ctx);
+  if (copyIssues.length > 0) showCopyIssues(copyIssues, cwd);
+
+  return unadded.length + trackedLinks.length + copyIssues.length > 0;
 }
 
 /** Check if a path is inside a clank-managed directory */
@@ -379,6 +387,29 @@ function showTrackedLinks(
     console.log(`  git rm --cached ${path}`);
   }
   console.log();
+}
+
+const copyIssueHeadings: Record<CopyIssue["state"], string> = {
+  stale:
+    "Rule copies older than their source. Run `clank link` to refresh them:",
+  unmapped:
+    "Rule copies whose rule is gone or doesn't apply here. Run `clank link` to remove them:",
+  edited:
+    "Rule copies edited in place. Move the edits to the source, then run `clank link`:",
+};
+
+function showCopyIssues(issues: CopyIssue[], cwd: string): void {
+  for (const [state, heading] of Object.entries(copyIssueHeadings)) {
+    const matching = issues.filter((issue) => issue.state === state);
+    if (matching.length === 0) continue;
+    console.log(`${heading}\n`);
+    for (const { path, source } of matching) {
+      const shown = toSlash(relativePath(cwd, path));
+      const suffix = state === "edited" ? ` (source: ${source})` : "";
+      console.log(`  ${shown}${suffix}`);
+    }
+    console.log();
+  }
 }
 
 function showOutsideOverlay(

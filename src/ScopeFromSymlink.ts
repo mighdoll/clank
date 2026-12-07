@@ -1,23 +1,17 @@
-import { lstat } from "node:fs/promises";
-import { resolveSymlinkTarget, toSlash } from "./FsUtil.ts";
+import { toSlash } from "./FsUtil.ts";
 import { type MapperContext, overlayToTarget, type Scope } from "./Mapper.ts";
+import { overlaySource } from "./OverlayLinks.ts";
 
-/** Get scope from symlink target if it points to overlay */
+/** Get scope from the overlay file a target file comes from: a symlink's
+ *  target or a rule copy's source */
 export async function scopeFromSymlink(
   targetPath: string,
   context: MapperContext,
 ): Promise<Scope | null> {
-  try {
-    const stats = await lstat(targetPath);
-    if (!stats.isSymbolicLink()) return null;
-
-    const overlayPath = await resolveSymlinkTarget(targetPath);
-    if (!toSlash(overlayPath).startsWith(toSlash(context.overlayRoot)))
-      return null;
-
-    const mapping = overlayToTarget(overlayPath, context);
-    return mapping?.scope ?? null;
-  } catch {
+  const overlayPath = await overlaySource(targetPath);
+  if (!overlayPath) return null;
+  if (!toSlash(overlayPath).startsWith(toSlash(context.overlayRoot))) {
     return null;
   }
+  return overlayToTarget(overlayPath, context)?.scope ?? null;
 }

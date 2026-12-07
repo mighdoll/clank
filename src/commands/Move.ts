@@ -22,6 +22,12 @@ import {
   targetToOverlay,
 } from "../Mapper.ts";
 import { createPromptLinks, isSymlinkToOverlay } from "../OverlayLinks.ts";
+import {
+  assertNotEdited,
+  isRulePath,
+  readRuleCopy,
+  writeRuleCopy,
+} from "../RuleCopies.ts";
 import { scopeFromSymlink } from "../ScopeFromSymlink.ts";
 
 export type MoveOptions = ScopeOptions;
@@ -100,6 +106,7 @@ async function moveSingleFile(
     context,
   );
   const newOverlayPath = targetToOverlay(normalizedPath, targetScope, context);
+  await assertNotEdited(normalizedPath);
 
   // Move the file in the overlay
   await ensureDir(dirname(newOverlayPath));
@@ -156,6 +163,7 @@ async function renameFile(
   if (await fileExists(destOverlay)) {
     throw new Error(`Destination already exists: ${destName}`);
   }
+  await assertNotEdited(normalizedSource);
 
   // Rename in overlay and update symlinks
   await ensureDir(dirname(destOverlay));
@@ -242,12 +250,16 @@ async function recreatePromptLinks(
   }
 }
 
-/** Recreate a regular symlink after moving */
+/** Recreate a regular symlink, or a rule's copy, after moving */
 async function recreateSymlink(
   targetPath: string,
   overlayPath: string,
   ctx: MoveContext,
 ): Promise<void> {
+  if (isRulePath(targetPath, ctx.gitRoot)) {
+    return writeRuleCopy(overlayPath, targetPath);
+  }
+
   // Remove old symlink if it exists
   if (await isSymlinkToOverlay(targetPath, ctx.overlayRoot)) {
     await unlink(targetPath);
@@ -292,16 +304,22 @@ async function renamePromptLinks(
   }
 }
 
-/** Rename a regular symlink */
+/** Rename a regular symlink, or a rule's copy */
 async function renameSymlink(
   oldTargetPath: string,
   newTargetPath: string,
   newOverlayPath: string,
   ctx: MoveContext,
 ): Promise<void> {
-  // Remove old symlink
-  if (await isSymlinkToOverlay(oldTargetPath, ctx.overlayRoot)) {
+  // Remove old symlink or rule copy
+  if (
+    (await isSymlinkToOverlay(oldTargetPath, ctx.overlayRoot)) ||
+    (await readRuleCopy(oldTargetPath))
+  ) {
     await unlink(oldTargetPath);
+  }
+  if (isRulePath(newTargetPath, ctx.gitRoot)) {
+    return writeRuleCopy(newOverlayPath, newTargetPath);
   }
 
   // Create new symlink

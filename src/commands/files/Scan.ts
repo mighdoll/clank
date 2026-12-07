@@ -1,14 +1,10 @@
 import { join, relative } from "node:path";
 import { managedAgentDirs } from "../../AgentFiles.ts";
 import { expandPath, loadConfig } from "../../Config.ts";
-import {
-  getCwd,
-  resolveSymlinkTarget,
-  toSlash,
-  walkDirectory,
-} from "../../FsUtil.ts";
+import { getCwd, toSlash, walkDirectory } from "../../FsUtil.ts";
 import { getGitContext } from "../../Git.ts";
 import { branchesDirName, isClankPath, type Scope } from "../../Mapper.ts";
+import { overlaySource } from "../../OverlayLinks.ts";
 import { isAgentFilePath } from "./Dedupe.ts";
 
 export interface FilesOptions {
@@ -214,15 +210,16 @@ function passesDepthFilter(relPath: string, depth: number | null): boolean {
   return passesClankDepth(relPath, depth);
 }
 
-/** Classify a path as linked to the overlay (and which scope) vs not. */
+/** Classify a path as linked to the overlay (and which scope) vs not.
+ *  A rule copy counts as linked to its source. */
 async function classifyLink(
   filePath: string,
   overlayRoot: string,
   gitContext: Awaited<ReturnType<typeof getGitContext>>,
 ): Promise<LinkState> {
   try {
-    const overlayPath = await resolveSymlinkTarget(filePath);
-    if (!toSlash(overlayPath).startsWith(toSlash(overlayRoot)))
+    const overlayPath = await overlaySource(filePath);
+    if (!overlayPath || !toSlash(overlayPath).startsWith(toSlash(overlayRoot)))
       return { kind: "unlinked" };
     const scope = inferScopeFromOverlay(overlayPath, overlayRoot, gitContext);
     if (!scope) return { kind: "unlinked" };

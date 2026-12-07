@@ -39,6 +39,7 @@ import {
   createPromptLinks as createPromptLinksShared,
   walkOverlayFiles,
 } from "../OverlayLinks.ts";
+import { isRulePath, type RuleSync, syncRuleCopies } from "../RuleCopies.ts";
 import { initializeBranchOverlay, isBranchInitialized } from "../Templates.ts";
 import { findOrphans } from "./Check.ts";
 import {
@@ -59,6 +60,7 @@ interface LinkedFile {
 interface SeparatedMappings {
   agentsMappings: FileMapping[];
   promptsMappings: FileMapping[];
+  rulesMappings: FileMapping[];
   regularMappings: FileMapping[];
 }
 
@@ -72,6 +74,9 @@ interface LinkReport {
   linked: LinkedFile[];
   agents: string[];
   prompts: string[];
+  copies: LinkedFile[];
+  keptCopies: string[];
+  removedCopies: string[];
   skipped: string[];
 }
 
@@ -117,21 +122,26 @@ export async function linkCommand(
   );
 }
 
-/** Create regular, agent, and prompt symlinks */
+/** Create regular, agent, and prompt symlinks, and rule copies */
 async function createAllLinks(
   mappings: SeparatedMappings,
   targetRoot: string,
   agents: string[],
 ): Promise<Omit<LinkReport, "stale">> {
-  const { agentsMappings, promptsMappings, regularMappings } = mappings;
+  const { agentsMappings, promptsMappings, rulesMappings, regularMappings } =
+    mappings;
   const regular = await createLinks(regularMappings, targetRoot);
   const agentLinks = await createAgentLinks(agentsMappings, targetRoot, agents);
   const prompts = await createPromptLinks(promptsMappings, targetRoot);
+  const rules = await createRuleCopies(rulesMappings, targetRoot);
   return {
     linked: regular.linked,
     agents: agentLinks.agents,
     prompts,
-    skipped: [...regular.skipped, ...agentLinks.skipped],
+    copies: rules.copied,
+    keptCopies: rules.kept,
+    removedCopies: rules.removed,
+    skipped: [...regular.skipped, ...agentLinks.skipped, ...rules.tracked],
   };
 }
 
@@ -186,9 +196,31 @@ function reportSections(report: LinkReport, verbose: boolean): Section[] {
       paths: prompts,
       listed: verbose,
     },
+    ...copySections(report, verbose),
     {
       summary: `Skipped ${plural(skipped.length, "file")} already tracked in git`,
       paths: skipped,
+      listed: true,
+    },
+  ];
+}
+
+function copySections(report: LinkReport, verbose: boolean): Section[] {
+  const { copies, keptCopies, removedCopies } = report;
+  return [
+    {
+      summary: `Copied ${plural(copies.length, "rule")} ${scopeCounts(copies)}`,
+      paths: copies.map(scopedPath),
+      listed: verbose,
+    },
+    {
+      summary: `Removed ${plural(removedCopies.length, "rule copy", "rule copies")} whose rule is gone`,
+      paths: removedCopies,
+      listed: verbose,
+    },
+    {
+      summary: `Left ${plural(keptCopies.length, "rule file")} alone`,
+      paths: keptCopies,
       listed: true,
     },
   ];
@@ -216,8 +248,8 @@ function scopeCounts(linked: LinkedFile[]): string {
   return `(${tallies.join(", ")})`;
 }
 
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+function plural(count: number, noun: string, nouns = `${noun}s`): string {
+  return `${count} ${count === 1 ? noun : nouns}`;
 }
 
 function logGitContext(ctx: GitContext): void {
@@ -276,12 +308,16 @@ async function collectMappings(
     basename(targetPath) === "agents.md";
   const isPrompt = ({ targetPath }: FileMapping) =>
     toSlash(targetPath).includes("/.claude/prompts/");
+  const isRule = ({ targetPath }: FileMapping) =>
+    isRulePath(targetPath, targetRoot);
+  const isRegular = (m: FileMapping) => !isAgent(m) && !isPrompt(m);
 
   const agentsMappings = mappings.filter(isAgent);
   const promptsMappings = mappings.filter((m) => !isAgent(m) && isPrompt(m));
-  const regularMappings = mappings.filter((m) => !isAgent(m) && !isPrompt(m));
+  const rulesMappings = mappings.filter((m) => isRegular(m) && isRule(m));
+  const regularMappings = mappings.filter((m) => isRegular(m) && !isRule(m));
 
-  return { agentsMappings, promptsMappings, regularMappings };
+  return { agentsMappings, promptsMappings, rulesMappings, regularMappings };
 }
 
 /** Create symlinks, handling conflicts with scope suffixes.
@@ -296,10 +332,7 @@ async function createLinks(
   // Filter out subdirectory clank files where parent doesn't exist in target
   const validMappings = await filterValidMappings(mappings, targetRoot);
 
-  const byTarget = Map.groupBy(validMappings, (m) => m.targetPath);
-  const resolved = [...byTarget].flatMap(([targetPath, files]) =>
-    resolveLinks(targetPath, files),
-  );
+  const resolved = resolveAllLinks(validMappings);
   const tracked = await Promise.all(
     resolved.map(({ linkPath }) => isTrackedRealFile(linkPath, targetRoot)),
   );
@@ -349,6 +382,22 @@ async function createPromptLinks(
   );
 
   return results.flatMap((r) => r.created);
+}
+
+/** Copy rules into .claude/rules/. They're copies, not symlinks, so that
+ *  Claude Code loads them (see RuleCopies.ts). */
+function createRuleCopies(
+  mappings: FileMapping[],
+  targetRoot: string,
+): Promise<RuleSync> {
+  const rules = resolveAllLinks(mappings).map(
+    ({ overlayPath, linkPath, scope }) => ({
+      overlayPath,
+      copyPath: linkPath,
+      scope,
+    }),
+  );
+  return syncRuleCopies(rules, targetRoot);
 }
 
 /** Consolidate rules into generated AGENTS.md if rules exist */
@@ -493,6 +542,16 @@ async function filterValidMappings(
     mappings.map((m) => checkMappingParentExists(m, targetRoot)),
   );
   return results.filter((m): m is FileMapping => m !== null);
+}
+
+/** Compute link paths for all mappings, grouped by target path */
+function resolveAllLinks(
+  mappings: FileMapping[],
+): Array<{ overlayPath: string; linkPath: string; scope: Scope }> {
+  const byTarget = Map.groupBy(mappings, (m) => m.targetPath);
+  return [...byTarget].flatMap(([targetPath, files]) =>
+    resolveLinks(targetPath, files),
+  );
 }
 
 /** Compute link paths, adding scope suffixes when the same target has multiple sources */

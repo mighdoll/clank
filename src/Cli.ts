@@ -54,6 +54,7 @@ Mapping Rules
   global/claude/commands/<file>       -> .claude/commands/<file>
   targets/<proj>/clank/<file>         -> clank/<file>
   targets/<proj>/claude/commands/     -> .claude/commands/
+  targets/<proj>/claude/rules/<file>  -> .claude/rules/<file> (a copy)
   targets/<proj>/codex/config.toml    -> .codex/config.toml
   targets/<proj>/agents.md            -> CLAUDE.md, AGENTS.md
   targets/<proj>/<sub>/clank/<file>   -> <sub>/clank/<file>

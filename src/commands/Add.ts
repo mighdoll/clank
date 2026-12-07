@@ -34,6 +34,12 @@ import {
   targetToOverlay,
 } from "../Mapper.ts";
 import { createPromptLinks, isSymlinkToOverlay } from "../OverlayLinks.ts";
+import {
+  assertNotEdited,
+  isRulePath,
+  stripMarker,
+  writeRuleCopy,
+} from "../RuleCopies.ts";
 import { scopeFromSymlink } from "../ScopeFromSymlink.ts";
 import { findUnaddedFiles } from "./Check.ts";
 
@@ -205,6 +211,7 @@ async function addSingleFile(
   if (await skipTracked(normalizedPath, gitRoot, cwd)) return;
 
   if (await fileExists(overlayPath)) {
+    await assertNotEdited(normalizedPath); // relinking would lose its edits
     if (!quiet)
       console.log(`${fileName} already exists in ${scopeLabel} overlay`);
   } else if (await isSymlink(barePath)) {
@@ -352,7 +359,8 @@ async function addFileToOverlay(
   }
 }
 
-/** Create symlinks based on file type (agent, prompt, or regular) */
+/** Create symlinks based on file type (agent, prompt, or regular), or a copy
+ *  for a rule (see RuleCopies.ts) */
 async function createSymlinksForFile(params: CreateSymlinksParams) {
   const { filePath, normalizedPath, overlayPath, config } = params;
   const { gitRoot, overlayRoot, cwd, quiet } = params;
@@ -369,6 +377,9 @@ async function createSymlinksForFile(params: CreateSymlinksParams) {
     });
   } else if (isPromptFile(normalizedPath)) {
     await handlePromptFile(normalizedPath, overlayPath, gitRoot, cwd, quiet);
+  } else if (isRulePath(normalizedPath, gitRoot)) {
+    await writeRuleCopy(overlayPath, normalizedPath);
+    if (!quiet) console.log(`Created copy: ${relative(cwd, normalizedPath)}`);
   } else {
     await handleRegularFile(
       normalizedPath,
@@ -408,7 +419,8 @@ async function readScopeChoice(): Promise<InteractiveChoice> {
   }
 }
 
-/** Find content from normalized path or bare input path */
+/** Find content from normalized path or bare input path. A rule copy's
+ *  marker line is dropped, since it describes the copy, not the source. */
 async function findSourceContent(
   normalizedPath: string,
   barePath: string,
@@ -418,11 +430,11 @@ async function findSourceContent(
     (await fileExists(normalizedPath)) &&
     !(await isSymlink(normalizedPath))
   ) {
-    return await readFile(normalizedPath, "utf-8");
+    return stripMarker(await readFile(normalizedPath, "utf-8"));
   }
   // Fall back to bare input path (e.g., cwd/foo.md)
   if ((await fileExists(barePath)) && !(await isSymlink(barePath))) {
-    return await readFile(barePath, "utf-8");
+    return stripMarker(await readFile(barePath, "utf-8"));
   }
   return "";
 }

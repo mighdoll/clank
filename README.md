@@ -24,7 +24,7 @@ Clank stores your AI agent files (CLAUDE.md, commands, notes) in a separate git 
 - **Multi-Agent Support**: Single source file, multiple symlinks (AGENTS.md, CLAUDE.md).
 - **Branch-Aware**: Per-branch files follow whatever branch is checked out, in the main repo or in git worktrees.
 - **Git Ignored**: Agent files are ignored in the main repo, tracked in the overlay repo.
-- **Rules Consolidation**: Use `.claude/rules/` for modular instructions; clank auto-generates AGENTS.md with consolidated content for cross-agent compatibility.
+- **Rules**: Use `.claude/rules/` for modular instructions. Clank copies rules into the project so Claude Code loads them, and auto-generates AGENTS.md with consolidated content for cross-agent compatibility.
 - **Three Scopes**: Global (all projects), Project (all branches), Branch (this branch only).
 
 ## Installation
@@ -77,6 +77,7 @@ clank init ~/my-clankover       # Custom location
 ### `clank link [target]`
 
 Create symlinks from the overlay's agent files and notes into your project (current project by default).
+Rules are copied rather than linked, and refreshed on each link (see [Rules](#rules)).
 Reports a count of what it linked; pass `-v` to list every file.
 
 ```bash
@@ -87,7 +88,7 @@ clank link -v           # List every linked file
 
 ### `clank add <file> [options]`
 
-Move a file to the overlay and replace it with a symlink. If the file doesn't exist, an empty file is created. Accepts [scope options](#scope-options).
+Move a file to the overlay and replace it with a symlink (or with a copy, for a file in `.claude/rules/`). If the file doesn't exist, an empty file is created. Accepts [scope options](#scope-options).
 
 **Options:**
 - `-i, --interactive` - Interactively add all unadded files, prompting for scope on each
@@ -122,7 +123,7 @@ Added 2 to project, 1 skipped
 
 ### `clank unlink [target]`
 
-Remove all clank symlinks from target directory.
+Remove all clank symlinks and rule copies from target directory. A rule copy that was edited in place is kept, so the edits aren't lost.
 
 **Example:**
 ```bash
@@ -149,6 +150,7 @@ clank commit -m "add style guide"   # Commits with "[clank] add style guide"
 
 Check for orphaned overlay paths that don't match the target project structure.
 Useful when a target project has renamed directories and the overlay needs updating.
+Also lists rule copies that are out of date, edited in place, or left from a removed rule.
 
 Outputs an agent-friendly prompt to help fix mismatches.
 
@@ -250,6 +252,7 @@ Clank places symlinks in your project referencing the relevant files in the over
 ├── CLAUDE.md                        # Agent file (→ overlay)
 ├── AGENTS.md                        # Same content, different name
 ├── .claude/commands/                # Claude commands (→ overlay)
+├── .claude/rules/                   # Claude rules (copies, not symlinks)
 ├── clank/notes.md                   # Notes and other files (→ overlay)
 └── packages/core/
     ├── CLAUDE.md                    # Package-level agent file
@@ -306,15 +309,19 @@ Available placeholders:
 - `{{project_name}}` - Project name from git
 - `{{branch_name}}` - Current branch name
 
-## Rules Consolidation
+## Rules
 
-If you use Claude Code's `.claude/rules/` for modular instructions, clank automatically generates AGENTS.md by consolidating `agents.md` with all your rules. Claude reads rules natively via symlinks; other agents get everything in one file.
+Store Claude Code rules in `claude/rules/` in your overlay, at any scope, then run `clank link`.
 
-Store rules in `claude/rules/` in your overlay, then run `clank link`. Consolidation activates automatically when rules files exist -- when there are no rules, all agent files remain symlinks as before.
+Clank copies each rule into `.claude/rules/` instead of linking it, because Claude Code skips a rule that is a symlink to a file outside the project unless the project approves external includes. A marker line in each copy names its source in the overlay. Edit the source, then run `clank link` in each project to refresh its copies. `clank check` lists copies that are out of date.
+
+`clank link` leaves a copy that was edited in place alone, and `clank check` reports it, so you can move the edits to the source. `clank link` also removes copies of rules that are gone from the overlay.
+
+For agents that read a single file, clank generates AGENTS.md by consolidating `agents.md` with all your rules. Consolidation activates automatically when rules files exist. When there are no rules, all agent files remain symlinks.
 
 ## Design Principles
 
-1. **Everything is linked, nothing is copied** - Single source of truth in overlay
+1. **Single source of truth in the overlay** - Files are linked, except rules and the generated AGENTS.md, which `clank link` refreshes
 2. **Git-aware** - Automatic project and branch detection
 3. **Explicit scopes** - Three levels: global, project, branch
 4. **Flat target structure** - All notes show up together in `clank/`
@@ -349,7 +356,7 @@ Store rules in `claude/rules/` in your overlay, then run `clank link`. Consolida
         │   ├── settings.json # -> .claude/settings.json
         │   ├── commands/     # -> .claude/commands/
         │   ├── agents/       # -> .claude/agents/
-        │   └── rules/        # -> .claude/rules/ (also consolidated into AGENTS.md)
+        │   └── rules/        # copied to .claude/rules/ (also consolidated into AGENTS.md)
         ├── gemini/           # Gemini specific
         │   └── commands/     # -> .gemini/commands/
         └── worktrees/        # Per-branch dirs (historical name, kept for compatibility)

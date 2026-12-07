@@ -24,6 +24,7 @@ import {
   type MapperContext,
   overlayToTarget,
 } from "./Mapper.ts";
+import { readRuleCopy } from "./RuleCopies.ts";
 
 export type ManagedFileState =
   | { kind: "valid" }
@@ -36,8 +37,8 @@ export type ManagedFileState =
       expectedTarget: string;
     };
 
-/** Check if a file in a managed directory is a valid symlink to the overlay.
- *  Returns null if valid, or an issue object if not. */
+/** Check if a file in a managed directory is a valid symlink to the overlay,
+ *  or a rule copy (whose freshness `clank check` reports separately). */
 export async function verifyManaged(
   linkPath: string,
   context: MapperContext,
@@ -47,7 +48,8 @@ export async function verifyManaged(
   try {
     const stats = await lstat(linkPath);
     if (!stats.isSymbolicLink()) {
-      return { kind: "unadded" };
+      const copy = await readRuleCopy(linkPath);
+      return copy ? { kind: "valid" } : { kind: "unadded" };
     }
 
     const absoluteTarget = await resolveSymlinkTarget(linkPath);
@@ -105,6 +107,17 @@ export async function isSymlinkToOverlay(
     return toSlash(absoluteTarget).startsWith(toSlash(overlayRoot));
   } catch {
     return false;
+  }
+}
+
+/** @return the overlay file a target file comes from: a symlink's target, or
+ *  a rule copy's source. Null for other files. */
+export async function overlaySource(path: string): Promise<string | null> {
+  try {
+    if (await isSymlink(path)) return await resolveSymlinkTarget(path);
+    return (await readRuleCopy(path))?.marker.source ?? null;
+  } catch {
+    return null;
   }
 }
 

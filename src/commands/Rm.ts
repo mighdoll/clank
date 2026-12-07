@@ -140,7 +140,7 @@ async function removeFile(
       await unlink(targetPath);
       console.log(`Removed symlink: ${fileName}`);
     } else {
-      // Unmanaged file in clank/ directory - just remove it
+      // A rule copy, or an unmanaged file in a clank/ directory
       await rm(targetPath);
       console.log(`Removed: ${fileName}`);
     }
