@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
+import { toSlash } from "../src/FsUtil.ts";
 import {
   isEdited,
   parseMarker,
@@ -168,8 +169,8 @@ test.concurrent("link copies a rule name used at two scopes to two files", () =>
       rule(ctx, "testing-project.md"),
       "utf-8",
     );
-    expect(parseMarker(globalCopy)?.source).toBe(globalPath);
-    expect(parseMarker(projectCopy)?.source).toBe(projectPath);
+    expect(parseMarker(globalCopy)?.source).toBe(toSlash(globalPath));
+    expect(parseMarker(projectCopy)?.source).toBe(toSlash(projectPath));
   }));
 
 test.concurrent("link keeps an edited copy and check reports it", () =>
@@ -187,7 +188,7 @@ test.concurrent("link keeps an edited copy and check reports it", () =>
 
     const check = await clank(ctx, "check");
     expect(check.stdout).toContain("Rule copies edited in place");
-    expect(check.stdout).toContain(`(source: ${overlayPath})`);
+    expect(check.stdout).toContain(`(source: ${toSlash(overlayPath)})`);
   }));
 
 test.concurrent("link removes copies of removed rules, keeping edited ones", () =>
@@ -248,7 +249,7 @@ test.concurrent("add puts a rule in the overlay and leaves a copy", () =>
     expect(await readFile(overlayPath, "utf-8")).toBe("Be brief.\n");
     expect(await isSymlink(rule(ctx, "new.md"))).toBe(false);
     const copy = await readFile(rule(ctx, "new.md"), "utf-8");
-    expect(parseMarker(copy)?.source).toBe(overlayPath);
+    expect(parseMarker(copy)?.source).toBe(toSlash(overlayPath));
   }));
 
 test.concurrent("rm removes a rule copy and its source", () =>
@@ -272,7 +273,7 @@ test.concurrent("mv moves a rule to global scope and rewrites its copy", () =>
     const globalPath = globalOverlay(ctx, "claude/rules/testing.md");
     expect(await readFile(globalPath, "utf-8")).toBe("Write tests.\n");
     const copy = await readFile(rule(ctx, "testing.md"), "utf-8");
-    expect(parseMarker(copy)?.source).toBe(globalPath);
+    expect(parseMarker(copy)?.source).toBe(toSlash(globalPath));
   }));
 
 test.concurrent("mv refuses to move an edited copy", () =>
